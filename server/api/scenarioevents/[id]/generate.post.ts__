@@ -1,0 +1,114 @@
+import fs from "node:fs";
+import path from "node:path";
+
+import { generateXML as genLinkXml } from "~/cmd/json_link_to_salt_xml_link";
+import { generateXML as genNodeXml } from "~/cmd/json_node_to_salt_xml";
+// import { generate as genConnXml } from "~/connector/generate_v2";
+// import {
+//   onlyJunction,
+//   readGeoJSON,
+//   toSaltConnection,
+//   toSaltTss,
+//   toSimpleFeature,
+//   writeXml,
+// } from "~/cmd/old/generate_conn_tss";
+
+export default defineEventHandler(async (event) => {
+  return {
+    success: false,
+    message:
+      "Not supported yet - Admin have to modify generate.post.ts using new generator...",
+  };
+});
+/**
+ * 시뮬레이터용 입력파일 생성
+ * 추가적으로 새로 추가된 링크에 대해서도 생성
+ */
+const defineEventHandler_old = defineEventHandler(async (event) => {
+  try {
+    const body = await readBody(event);
+    // 기본 링크 목록에 nLinks 를 추가한다.
+    const { nodes: nNodes, links: nLinks = [] } = body;
+
+    const linksAdded = nLinks.map((n: any) => {
+      return {
+        ...n,
+        geometry: {
+          type: "MultiLineString",
+          coordinates: [n.geometry.coordinates],
+        },
+      };
+    });
+
+    const projectId = event.context.params?.id || "";
+
+    const linkInputPath = path.join("volume", "data", "links.geojson");
+    const nodeInputPath = path.join("volume", "data", "nodes.geojson");
+
+    const linkData = await fs.promises.readFile(linkInputPath, "utf-8");
+    const nodeData = await fs.promises.readFile(nodeInputPath, "utf-8");
+
+    const linkGeoJson = JSON.parse(linkData);
+    const nodeGeoJson = JSON.parse(nodeData);
+
+    console.log(`start generatation - projectId:${projectId}`);
+    await generateLinkXml(projectId, linkGeoJson);
+    await generateNodeXml(projectId, nodeGeoJson);
+    await generateConnXml(projectId, nodeGeoJson, linkGeoJson);
+    console.log("end generation");
+
+    // 기존 링크목록에 UI에서 추가한 링크목록 추가
+    linkGeoJson.features = linkGeoJson.features.concat(linksAdded);
+
+    await generateLinkXml(projectId, linkGeoJson, "_v2");
+    await generateNodeXml(projectId, nodeGeoJson, "_v2");
+    await generateConnXml(projectId, nodeGeoJson, linkGeoJson, "_v2");
+
+    // const results = await genConnXml(nNodes || [], nLinks || []);
+    const results: any[] = [];
+    return results;
+  } catch (error) {
+    console.error(error);
+    return sendError(
+      event,
+      createError({
+        statusCode: 500,
+        statusMessage: "Failed to create project",
+        data: error instanceof Error ? error.message : String(error),
+      }),
+    );
+  }
+});
+
+async function generateLinkXml(projectId: string, geoJson: any, postfix = "") {
+  const xml = genLinkXml(geoJson);
+  const outputPath = path.join("volume", projectId, `link${postfix}.xml`);
+  await fs.promises.writeFile(outputPath, xml, "utf-8");
+}
+
+async function generateNodeXml(projectId: string, geoJson: any, postfix = "") {
+  const xml = genNodeXml(geoJson.features);
+  const outputPath = path.join("volume", projectId, `node${postfix}.xml`);
+  await fs.promises.writeFile(outputPath, xml, "utf-8");
+}
+
+async function generateConnXml(
+  projectId: string,
+  nodeGeoJson: any,
+  linkGeoJson: any,
+  postfix = "",
+) {
+  // const nodes = nodeGeoJson?.features.filter(onlyJunction) || [];
+  // const links = linkGeoJson?.features.map(toSimpleFeature) || [];
+  // const results = await genConnXml(nodes || [], links || []);
+  // const signalXml = toSaltTss(results.signals);
+  // const connectionXml = toSaltConnection(results.connections);
+  // const tssFilePath = path.join("volume", projectId, `tss${postfix}.xml`);
+  // const connFilePath = path.join(
+  //   "volume",
+  //   projectId,
+  //   `connection${postfix}.xml`,
+  // );
+  // await writeXml(tssFilePath, signalXml);
+  // await writeXml(connFilePath, connectionXml);
+}
