@@ -1,0 +1,347 @@
+<template>
+  <div class="flex flex-col gap-8 max-w-screen-xl m-auto px-4 py-8">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-slate-800/50 pb-8">
+      <div class="space-y-2">
+        <div class="flex items-center gap-3 mb-2">
+          <nuxt-link to="/scenarios" class="text-slate-500 hover:text-blue-300/70 transition-colors font-black">
+            <i class="pi pi-arrow-left text-sm mr-2"></i> 시나리오 목록으로 돌아가기
+          </nuxt-link>
+          <!-- <div class="w-2 h-2 rounded-full bg-indigo-500 shadow-[0_0_8px_#6366f1]"></div> -->
+          <!-- <span class="text-[10px] font-black uppercase tracking-[0.3em] text-indigo-400 opacity-80">Scenario
+            Events</span> -->
+        </div>
+        <h2 class="text-4xl font-black text-white tracking-tighter uppercase italic">
+          {{ groupName }}
+        </h2>
+        <p class="text-slate-400 font-medium tracking-tight italic">{{ groupDescription || '설명이 없습니다.' }}</p>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <!-- View Mode Toggle -->
+        <div class="flex items-center bg-slate-900/50 p-1.5 rounded-2xl border border-slate-700/50 gap-1 mr-2">
+          <button @click="viewMode = 'grid'" :class="[
+            'w-10 h-10 flex items-center justify-center rounded-xl transition-all active:scale-95',
+            viewMode === 'grid' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-slate-500 hover:text-slate-300'
+          ]" title="그리드 보기">
+            <i class="pi pi-th-large"></i>
+          </button>
+          <button @click="viewMode = 'list'" :class="[
+            'w-10 h-10 flex items-center justify-center rounded-xl transition-all active:scale-95',
+            viewMode === 'list' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-slate-500 hover:text-slate-300'
+          ]" title="리스트 보기">
+            <i class="pi pi-list"></i>
+          </button>
+        </div>
+
+        <button @click.prevent="refresh()"
+          class="w-12 h-12 flex items-center justify-center bg-slate-800/50 hover:bg-slate-700 text-slate-400 hover:text-white rounded-2xl border border-slate-700/50 transition-all active:scale-95 group"
+          title="새로고침">
+          <i class="pi pi-refresh group-hover:rotate-180 transition-transform duration-700"></i>
+        </button>
+        <button @click.prevent="openAddScenarioDialog"
+          class="h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white border-none px-6 font-bold transition-all flex items-center gap-2 shadow-[0_10px_20px_-10px_rgba(99,102,241,0.5)] cursor-pointer active:scale-95">
+          <i class="pi pi-plus"></i>
+          <span>시나리오 이벤트 추가</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Group Scenarios View -->
+    <div v-if="groupScenarios.length > 0">
+      <!-- Grid View -->
+      <div v-if="viewMode === 'grid'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div v-for="project in groupScenarios" :key="project.id"
+          class="group relative bg-slate-900/40 backdrop-blur-sm rounded-3xl overflow-hidden border border-slate-600/50 hover:border-indigo-500/50 transition-all duration-500 flex flex-col">
+
+          <div
+            class="absolute -inset-px bg-gradient-to-br from-indigo-500/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700">
+          </div>
+
+          <div class="p-6 relative z-10 flex flex-col h-full">
+            <!-- Card Header -->
+            <div class="flex justify-between items-center mb-6">
+              <div
+                class="flex items-center gap-2 text-blue-300 group-hover:text-emerald-400 transition-all duration-500 font-bold">
+                <i class="pi pi-file"></i>{{ project.title }}
+              </div>
+              <button @click="confirmRemoveScenario(project.id, project.title)"
+                class="w-8 h-8 flex items-center justify-center bg-slate-800 hover:bg-rose-500/10 text-slate-500 hover:text-rose-500 rounded-2xl border border-slate-700 hover:border-rose-500/30 transition-all cursor-pointer active:scale-[0.98]">
+                <i class="pi pi-minus text-sm"></i>
+              </button>
+            </div>
+
+            <!-- Content -->
+            <div class="mb-3">
+              <p class="text-slate-400 line-clamp-2 leading-relaxed font-medium">
+                {{ project.description || 'No description' }}
+              </p>
+            </div>
+            <div class="mb-3 text-sm text-yellow-400/80">
+              <div>
+                시작: {{ toKST(project.startTime) }}
+              </div>
+              <div>
+                종료: {{ toKST(project.endTime) }}
+              </div>
+            </div>
+
+            <div class="mt-auto flex gap-2.5">
+              <nuxt-link :to="{ path: `/scenario_events/${project.id}` }"
+                class="flex-1 h-10 px-4 flex items-center justify-center gap-2 bg-slate-800 hover:bg-emerald-600 text-slate-300 hover:text-white rounded-2xl font-black transition-all text-[11px] uppercase tracking-widest active:scale-[0.98]">
+                <i class="pi pi-arrow-right"></i>
+                수정하기
+              </nuxt-link>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- List View (Custom Grid) -->
+      <div v-else-if="viewMode === 'list'"
+        class="bg-slate-950/80 backdrop-blur-md rounded-3xl overflow-hidden border border-slate-800/50 shadow-2xl">
+        <!-- Table Header -->
+        <div
+          class="hidden md:grid grid-cols-[1.5fr_2fr_2fr_1.5fr_1.5fr] gap-4 px-8 py-5 bg-slate-900/40 border-b border-slate-800/50">
+          <div class="text-indigo-400/80 font-black uppercase text-sm tracking-widest">이벤트</div>
+          <div class="text-indigo-400/80 font-black uppercase text-sm tracking-widest">설명</div>
+          <div class="text-indigo-400/80 font-black uppercase text-sm tracking-widest">시뮬레이션 시간</div>
+          <div class="text-indigo-400/80 font-black uppercase text-sm tracking-widest">등록일</div>
+          <div class="text-indigo-400/80 font-black uppercase text-sm tracking-widest text-center">작업</div>
+        </div>
+
+        <!-- Table Body -->
+        <div class="divide-y divide-slate-800/20">
+          <div v-for="project in groupScenarios" :key="project.id"
+            class="grid grid-cols-[1.5fr_2fr_2fr_1.5fr_1.5fr] gap-4 px-8 py-5 hover:bg-indigo-500/5 transition-all duration-300 group/row border-t border-slate-800/20">
+
+            <!-- 이벤트 -->
+            <div class="flex items-center min-w-0">
+              <span
+                class="font-black text-sm text-white group-hover/row:text-indigo-400 transition-colors uppercase truncate">
+                {{ project.title }}
+              </span>
+            </div>
+
+            <!-- 설명 -->
+            <div class="flex items-center min-w-0">
+              <span class="text-sm text-slate-500 italic truncate">
+                {{ project.description || '설명이 없습니다.' }}
+              </span>
+            </div>
+
+            <!-- 시뮬레이션 시간 -->
+            <div class="flex items-center">
+              <span class="text-sm font-mono text-yellow-400/80 tracking-tighter whitespace-nowrap">
+                {{ project.startTime }} ~ {{ project.endTime }}
+              </span>
+            </div>
+
+            <!-- 등록일 -->
+            <div class="flex items-center">
+              <span class="text-sm text-slate-500 uppercase">
+                {{ toKST(project.created) }}
+              </span>
+            </div>
+
+            <!-- 작업 -->
+            <div class="flex items-center justify-center gap-2">
+              <nuxt-link :to="{ path: `/scenario_events/${project.id}` }"
+                class="h-9 px-4 flex items-center justify-center gap-1.5 bg-indigo-500/10 hover:bg-indigo-600 text-slate-400 hover:text-white rounded-xl text-sm font-bold border border-slate-700/50 hover:border-indigo-500/30 transition-all active:scale-95"
+                title="편집">
+                <i class="pi pi-pencil text-[10px]"></i>
+                <span>편집</span>
+              </nuxt-link>
+              <button @click="confirmRemoveScenario(project.id, project.title)"
+                class="h-9 px-4 flex items-center justify-center gap-1.5 bg-rose-500/10 hover:bg-rose-600 text-slate-400 hover:text-white rounded-xl text-sm font-bold border border-slate-700/50 hover:border-rose-500/30 transition-all active:scale-95 cursor-pointer"
+                title="제거">
+                <i class="pi pi-minus text-[10px]"></i>
+                <span>제거</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div v-else class="text-center py-20 text-slate-500 flex flex-col gap-4">
+      <i class="pi pi-inbox text-4xl mb-4 opacity-50"></i>
+      <p>시나리오 추가된 시나리오 이벤트가 없습니다.</p>
+      <div class="flex justify-center">
+        <button @click.prevent="openAddScenarioDialog"
+          class="h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white border-none px-6 font-bold transition-all flex items-center gap-2 shadow-[0_10px_20px_-10px_rgba(99,102,241,0.5)] cursor-pointer active:scale-95">
+          <i class="pi pi-plus"></i>
+          <span>시나리오 이벤트 추가</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Scenario Dialog -->
+  <Dialog v-model:visible="visibleAddScenarioDialog" modal header="시나리오 추가"
+    :style="{ width: '50vw', minWidth: '400px' }" :pt="{
+      root: 'bg-slate-900 border-slate-800 text-white rounded-2xl',
+      header: 'bg-slate-900 text-white border-b border-slate-800 flex justify-between items-center p-3',
+      content: 'bg-slate-900 text-white p-4 rounded-2xl'
+    }">
+
+    <div v-if="availableScenarios.length > 0" class="flex flex-col gap-3 max-h-[60vh] overflow-y-auto pr-2">
+      <div v-for="project in availableScenarios" :key="project.id"
+        class="p-4 rounded-xl border border-slate-700 bg-slate-800/50 hover:bg-slate-800 flex justify-between items-center transition-colors">
+        <div class="w-32">
+          <div class="font-bold text-white mb-1">{{ project.title }}</div>
+          <div class="text-xs text-slate-400">{{ project.description || '설명 없음' }}</div>
+        </div>
+        <div class="text-sm tracking-wide font-mono">
+          {{ project.startTime }} ~ {{ project.endTime }}
+        </div>
+        <div>
+          <span
+            class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-400 rounded-lg font-bold text-sm transition-colors active:scale-95">
+            {{ toKST(project.created) }}
+          </span>
+        </div>
+        <button @click="addScenarioToGroup(project.id)"
+          class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-bold text-sm transition-colors active:scale-95">
+          추가
+        </button>
+      </div>
+    </div>
+    <div v-else class="text-center py-10 text-slate-500">
+      추가 가능한 시나리오가 없습니다.
+    </div>
+  </Dialog>
+</template>
+
+<script setup>
+definePageMeta({
+  hideNavbar: true
+})
+
+import { computed, ref, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { useToast } from 'primevue/usetoast'
+import { useConfirm } from 'primevue/useconfirm'
+import dayjs from 'dayjs'
+
+const toKST = date => date ? dayjs(date).format('YYYY-MM-DD HH:mm') : '-'
+
+const route = useRoute()
+const toast = useToast()
+const confirm = useConfirm()
+const groupId = route.params.id
+
+const viewMode = ref('grid') // 'grid' or 'list'
+
+// These can be updated from query safely or fetched
+const groupName = ref(route.query.name || 'Group')
+const groupDescription = ref(route.query.description || '')
+
+const groupData = ref(null)
+const allScenarios = ref([])
+const visibleAddScenarioDialog = ref(false)
+
+const config = useRuntimeConfig()
+
+const SCENARIO_BASE_URL = config.public.SCENARIO_BASE_URL
+const SCENARIO_EVENT_BASE_URL = config.public.SCENARIO_EVENT_BASE_URL
+
+const refresh = async () => {
+  try {
+    // Fetch group details
+    const groupsResponse = await $fetch(SCENARIO_BASE_URL)
+    const foundGroup = groupsResponse.find(g => g.id === groupId)
+    if (foundGroup) {
+      groupData.value = foundGroup
+      groupName.value = foundGroup.name
+      groupDescription.value = foundGroup.description
+    }
+
+    // Fetch all scenarios
+    allScenarios.value = await $fetch(SCENARIO_EVENT_BASE_URL)
+  } catch (error) {
+    console.error('Error fetching data:', error)
+  }
+}
+
+onMounted(() => {
+  refresh()
+})
+
+const groupScenarios = computed(() => {
+  if (!groupData.value || !groupData.value.scenarioIds) return []
+  const filtered = allScenarios.value.filter(p => groupData.value.scenarioIds.includes(p.id))
+  // 시간순서 오름차순(오래된순) 정렬
+  return [...filtered].sort((b, a) => new Date(a.created) - new Date(b.created))
+})
+
+const availableScenarios = computed(() => {
+  if (!groupData.value) return allScenarios.value
+  const existingIds = groupData.value.scenarioIds || []
+  return allScenarios.value.filter(p => !existingIds.includes(p.id))
+})
+
+const openAddScenarioDialog = () => {
+  visibleAddScenarioDialog.value = true
+}
+
+const addScenarioToGroup = async (projectId) => {
+  try {
+    const currentScenarioIds = groupData.value.scenarioIds || []
+    if (currentScenarioIds.includes(projectId)) return
+
+    const newScenarioIds = [...currentScenarioIds, projectId]
+
+    await $fetch(SCENARIO_BASE_URL, {
+      method: 'PUT',
+      body: {
+        id: groupId,
+        scenarioIds: newScenarioIds
+      }
+    })
+
+    toast.add({
+      severity: 'success',
+      summary: '추가됨',
+      detail: '시나리오가 그룹에 추가되었습니다.',
+      life: 3000,
+      group: 'br'
+    })
+
+    await refresh()
+  } catch (error) {
+    console.error(error)
+  }
+}
+
+const confirmRemoveScenario = (projectId, projectTitle) => {
+  confirm.require({
+    header: '그룹에서 시나리오 제거',
+    message: `[${projectTitle}] 시나리오를 이 그룹에서 제거하시겠습니까? (시나리오 원본 데이터는 삭제되지 않습니다.)`,
+    icon: 'pi pi-exclamation-triangle',
+    rejectProps: { label: '취소', outlined: true, size: 'small' },
+    acceptProps: { label: '제거', size: 'small', severity: 'danger' },
+    accept: async () => {
+      try {
+        const currentScenarioIds = groupData.value.scenarioIds || []
+        const newScenarioIds = currentScenarioIds.filter(id => id !== projectId)
+
+        await $fetch(SCENARIO_BASE_URL, {
+          method: 'PUT',
+          body: { id: groupId, scenarioIds: newScenarioIds }
+        })
+
+        toast.add({
+          severity: 'info',
+          summary: '제거됨',
+          detail: '시나리오가 그룹에서 제거되었습니다.',
+          life: 3000,
+          group: 'br'
+        })
+        await refresh()
+      } catch (e) {
+        console.error(e)
+      }
+    }
+  })
+}
+</script>
